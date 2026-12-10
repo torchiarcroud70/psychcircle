@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-box glass-card space-y" style="max-width: 34rem;">
+  <div>
+    <h2>Clinical Notes & Prescription</h2>
+    <p class="text-muted">Patient: {{ appointment.patient.patient_profile.full_name }}</p>
+  </div>
+
+  <form method="POST" class="space-y">
+    {% csrf_token %}
+    <textarea name="diagnosis" rows="3" placeholder="Clinical Diagnosis..." required>{{ note.diagnosis|default:'' }}</textarea>
+    <textarea name="medicines_and_dosage" rows="3" placeholder="Medicines & Daily Dosage..." required>{{ note.medicines_and_dosage|default:'' }}</textarea>
+
+    <div>
+      <label class="text-muted" style="font-weight: 700; display: block; margin-bottom: 0.35rem;">Continue Medicine Until Date</label>
+      <input type="date" name="medicine_end_date" value="{{ note.medicine_end_date|date:'Y-m-d' }}" required>
+    </div>
+
+    <div>
+      <label class="text-muted" style="font-weight: 700; display: block; margin-bottom: 0.35rem;">Next Follow-Up Date & Time (Sends Gmail Reminder)</label>
+      <input type="datetime-local" name="next_followup_datetime">
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-full">Save Notes & Send Follow-Up Email</button>
+  </form>
+</div>
+{% endblock %}

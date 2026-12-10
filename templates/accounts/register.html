@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-box glass-card space-y">
+  <div class="text-center">
+    <h2>Create Your PsychCircle Account</h2>
+    <p class="text-muted" style="margin-top: 0.35rem;">Choose your role to get started</p>
+  </div>
+
+  <form method="POST" class="space-y">
+    {% csrf_token %}
+
+    <!-- Animated Segmented Role Switcher -->
+    <div class="role-toggle">
+      <div id="btn-patient" class="role-option active" onclick="selectRole('PATIENT')">
+        Patient
+      </div>
+      <div id="btn-doctor" class="role-option" onclick="selectRole('PSYCHIATRIST')">
+        Psychiatrist
+      </div>
+    </div>
+    <input type="hidden" name="role" id="roleInput" value="PATIENT">
+
+    <input type="text" name="full_name" placeholder="Full Name" required>
+    <input type="email" name="email" placeholder="Gmail Address (e.g. name@gmail.com)" required>
+    <input type="number" name="age" placeholder="Age" min="1" max="120" required>
+
+    <!-- Shown ONLY for Patients -->
+    <div id="patientFields">
+      <select name="gender" id="genderSelect" required>
+        <option value="M">Male</option>
+        <option value="F">Female</option>
+        <option value="O">Other</option>
+      </select>
+    </div>
+
+    <!-- Shown ONLY for Psychiatrists -->
+    <div id="doctorFields" class="hidden">
+      <input type="text" name="specialties" id="specialtiesInput" placeholder="Specialties (e.g., Anxiety, Depression, OCD)">
+    </div>
+
+    <input type="password" name="password" placeholder="Create Password" required>
+
+    <button type="submit" class="btn btn-primary btn-full">
+      Send Verification OTP
+    </button>
+  </form>
+
+  <p class="text-center text-muted">
+    Already have an account? <a href="{% url 'login' %}" style="font-weight: 700; color: #7e22ce;">Sign In</a>
+  </p>
+</div>
+
+<script>
+  function selectRole(role) {
+    document.getElementById('roleInput').value = role;
+
+    const isPatient = (role === 'PATIENT');
+    document.getElementById('btn-patient').classList.toggle('active', isPatient);
+    document.getElementById('btn-doctor').classList.toggle('active', !isPatient);
+
+    document.getElementById('patientFields').classList.toggle('hidden', !isPatient);
+    document.getElementById('doctorFields').classList.toggle('hidden', isPatient);
+
+    // Toggle HTML5 'required' dynamically
+    document.getElementById('genderSelect').required = isPatient;
+    document.getElementById('specialtiesInput').required = !isPatient;
+  }
+</script>
+{% endblock %}

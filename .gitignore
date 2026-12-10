@@ -1,0 +1,13 @@
+# Secrets & Environment
+.env
+venv/
+__pycache__/
+*.py[cod]
+
+# Local Database & Media
+db.sqlite3
+media/
+
+# IDE Settings
+.vscode/
+.idea/

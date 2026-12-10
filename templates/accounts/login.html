@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-box glass-card space-y">
+  <div class="text-center">
+    <h2>Welcome Back to PsychCircle</h2>
+    <p class="text-muted" style="margin-top: 0.35rem;">Log in to manage your sessions</p>
+  </div>
+
+  <form method="POST" class="space-y">
+    {% csrf_token %}
+    <input type="email" name="email" placeholder="Gmail Address" required>
+    <input type="password" name="password" placeholder="Password" required>
+
+    <div style="text-align: right;">
+      <a href="{% url 'password_reset' %}" class="text-muted" style="font-size: 0.82rem; font-weight: 600;">
+        Forgot Password?
+      </a>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+  </form>
+
+  <p class="text-center text-muted">
+    New here? <a href="{% url 'register' %}" style="font-weight: 700; color: #7e22ce;">Create an account</a>
+  </p>
+</div>
+{% endblock %}

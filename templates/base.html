@@ -1,0 +1,58 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PsychCircle — Mental Wellness & Psychiatry</title>
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+
+  <!-- Ambient Floating Lavender Orbs -->
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <!-- Sticky Glassmorphism Navigation Bar -->
+  <header class="nav-wrapper">
+    <nav class="glass-nav">
+      <a href="{% if user.is_authenticated %}{% url 'dashboard_redirect' %}{% else %}{% url 'login' %}{% endif %}" class="brand">
+        <span class="brand-badge">P</span>
+        <span>PsychCircle</span>
+      </a>
+
+      <div class="nav-links">
+        {% if user.is_authenticated %}
+          {% if user.role == 'PSYCHIATRIST' %}
+            <a href="{% url 'doctor_dashboard' %}" class="nav-link">Dashboard</a>
+            <a href="{% url 'subscription_plans' %}" class="nav-link">Slot Packs</a>
+            <a href="{% url 'doctor_dashboard' %}#receipts" class="nav-link">Receipts</a>
+          {% else %}
+            <a href="{% url 'patient_dashboard' %}" class="nav-link">Find Doctors</a>
+            <a href="{% url 'patient_dashboard' %}#receipts" class="nav-link">My Sessions & Receipts</a>
+          {% endif %}
+          <a href="{% url 'logout' %}" class="btn btn-primary">Logout</a>
+        {% else %}
+          <a href="{% url 'login' %}" class="nav-link">Login</a>
+          <a href="{% url 'register' %}" class="btn btn-primary">Get Started</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-container">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert">
+          <span>{{ message }}</span>
+          <button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;">✕</button>
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="space-y">
+  <div class="text-center">
+    <h1>Slot Publishing Packs</h1>
+    <p class="text-muted">₹40/day base rate • Publish unlimited 20–30 min online & offline slots</p>
+  </div>
+
+  <div class="grid-3">
+    {% for plan in plans %}
+      <div class="glass-card space-y text-center" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div class="space-y">
+          <h2>{{ plan.name }}</h2>
+          <p style="font-size: 2.3rem; font-weight: 800; color: #3b0764;">₹{{ plan.price }}</p>
+          <p class="text-muted">{{ plan.days }} Days of Unlimited Slot Uploads</p>
+        </div>
+
+        <button type="button"
+                onclick="openSubscriptionPay('{{ plan.days }}', '{{ plan.amount_paise }}', '{{ plan.order_id }}', '{{ plan.name }}')"
+                class="btn btn-primary btn-full">
+          Pay ₹{{ plan.price }} & Activate
+        </button>
+                <form method="POST" action="{% url 'activate_subscription' plan.days %}" style="margin-top: 0.5rem;">
+          {% csrf_token %}
+          <input type="hidden" name="demo_mode" value="1">
+          <button type="submit" class="btn btn-full" style="background: rgba(255,255,255,0.75); color: #6b21a8; border: 1px solid #d8b4fe; font-size: 0.85rem;">
+            ⚡ Instant Test Pay (Skip Gateway)
+          </button>
+        </form>
+
+        <form id="sub-form-{{ plan.days }}" method="POST" action="{% url 'activate_subscription' plan.days %}" class="hidden">
+          {% csrf_token %}
+          <input type="hidden" name="razorpay_payment_id" id="pay_id_{{ plan.days }}">
+          <input type="hidden" name="razorpay_order_id" id="ord_id_{{ plan.days }}">
+          <input type="hidden" name="razorpay_signature" id="sig_{{ plan.days }}">
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+  (function() {
+    var s = document.createElement('script');
+    s.src = 'https://' + ['checkout', 'razorpay', 'com'].join('.') + '/v1/checkout.js';
+    document.head.appendChild(s);
+  })();
+</script>
+
+
+<script>
+  function openSubscriptionPay(days, amountPaise, orderId, planName) {
+    if (typeof Razorpay === 'undefined') {
+      alert('Razorpay SDK failed to load. Check your internet connection or disable ad-blockers.');
+      return;
+    }
+
+    var options = {
+      "key": "{{ razorpay_key }}",
+      "amount": amountPaise,
+      "currency": "INR",
+      "name": "PsychCircle Doctor Portal",
+      "description": planName + " (" + days + " Days)",
+      "order_id": orderId,
+      "prefill": {
+        "contact": "9999999999",
+        "email": "{{ request.user.email }}",
+        "vpa": "test@razorpay"
+      },
+      "theme": { "color": "#7e22ce" },
+      "handler": function (response) {
+        document.getElementById('pay_id_' + days).value = response.razorpay_payment_id;
+        document.getElementById('ord_id_' + days).value = response.razorpay_order_id;
+        document.getElementById('sig_' + days).value = response.razorpay_signature;
+        document.getElementById('sub-form-' + days).submit();
+      }
+    };
+
+    var rzp = new Razorpay(options);
+    rzp.on('payment.failed', function (response) {
+      alert('Payment Failed: ' + response.error.description);
+    });
+    rzp.open();
+  }
+</script>
+{% endblock %}

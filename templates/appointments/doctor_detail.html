@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="space-y">
+  <div class="glass-card space-y">
+    <h1>Dr. {{ doctor.full_name }}</h1>
+    <p style="font-weight: 600; color: #7e22ce;">{{ doctor.specialties }} • Age {{ doctor.age }}</p>
+
+    <div class="sub-card">
+      {% if is_followup %}
+        ✨ <strong>Follow-Up Patient Discount Applied:</strong> Base Fee ₹{{ base_fee }} (Online pre-booking: ₹{{ online_prebook_amount }})
+      {% else %}
+        <strong>First Consultation Fee:</strong> ₹{{ base_fee }} (Online pre-booking {{ doctor.online_prebook_percent }}%: ₹{{ online_prebook_amount }})
+      {% endif %}
+    </div>
+
+    <h2>Available Time Slots</h2>
+    <div class="grid-3">
+      {% for slot in available_slots %}
+        <div class="sub-card space-y" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <span class="badge">{{ slot.get_mode_display }}</span>
+            <h3 style="margin-top: 0.5rem;">{{ slot.date }}</h3>
+            <p class="text-muted">{{ slot.start_time }} - {{ slot.end_time }}</p>
+           {% if slot.location %}
+  <p class="text-muted" style="margin-top: 0.35rem;">
+    📍 {{ slot.location.clinic_or_hospital_name }}
+    {% if slot.location.google_maps_url %}
+      <br><a href="{{ slot.location.google_maps_url }}" target="_blank" rel="noopener" style="color: #7e22ce; font-weight: 700;">Open in Google Maps ↗</a>
+    {% endif %}
+  </p>
+{% endif %}
+
+          </div>
+          <a href="{% url 'book_slot' slot.id %}" class="btn btn-primary btn-full">Book Slot</a>
+        </div>
+      {% empty %}
+        <p class="text-muted">No open slots available right now.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Anonymous Patient Reviews -->
+  <div class="glass-card space-y">
+    <h2>Anonymous Patient Feedback</h2>
+    {% for rev in reviews %}
+      <div class="sub-card">
+        <div class="flex-between">
+          <strong>Anonymous Patient</strong>
+          <span class="badge badge-warning">{{ rev.stars }} / 5 ★</span>
+        </div>
+        <p style="margin-top: 0.4rem;">{{ rev.comment }}</p>
+      </div>
+    {% empty %}
+      <p class="text-muted">No reviews yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

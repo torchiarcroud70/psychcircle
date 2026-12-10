@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="space-y">
+
+  <!-- Welcome Header + Breathing Calm Circle -->
+  <div class="glass-card flex-between">
+    <div>
+      <h1>Welcome, {{ request.user.patient_profile.full_name }}</h1>
+      <p class="text-muted">Search specialists by condition, doctor name, or city.</p>
+    </div>
+    <div class="sub-card flex-row" style="padding: 0.65rem 1rem;">
+      <div class="calm-dot"></div>
+      <span style="font-size: 0.82rem; font-weight: 700;">Calm Focus: Inhale 4s • Exhale 6s</span>
+    </div>
+  </div>
+
+    <!-- Search Bar -->
+  <form method="GET" class="glass-card grid-3" style="padding: 1.25rem;">
+    <input type="text" name="q" value="{{ query }}" placeholder="Problem (Anxiety, OCD) or Doctor name...">
+    <input type="text" name="city" value="{{ city }}" placeholder="Area or City (e.g., Saraspur, Navrangpura, Ahmedabad)">
+    <button type="submit" class="btn btn-primary btn-full">Find Psychiatrists</button>
+  </form>
+
+
+  <!-- Doctor Search Results -->
+  <div class="grid-2">
+    {% for doc in doctors %}
+      <div class="glass-card space-y" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div class="space-y">
+          <div class="flex-between">
+            <h2>Dr. {{ doc.full_name }}</h2>
+            <span class="badge badge-warning">★ {{ doc.avg_rating|default:"New"|floatformat:1 }}</span>
+          </div>
+          <p style="font-weight: 600; color: #7e22ce; font-size: 0.92rem;">{{ doc.specialties }}</p>
+          <div>
+
+            {% for loc in doc.locations.all %}
+              <p class="text-muted">
+                📍 {{ loc.clinic_or_hospital_name }} — {{ loc.city }}
+                {% if loc.google_maps_url %}
+                  • <a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener" style="color: #7e22ce; font-weight: 700;">Open in Google Maps ↗</a>
+                {% endif %}
+              </p>
+            {% endfor %}
+
+
+          </div>
+        </div>
+
+        <div class="flex-between" style="border-top: 1px solid rgba(255,255,255,0.7); padding-top: 1rem;">
+          <div style="font-size: 0.85rem;">
+            <strong>First: ₹{{ doc.first_session_fee }}</strong><br>
+            <span class="text-muted">Follow-up: ₹{{ doc.followup_session_fee }}</span>
+          </div>
+          <a href="{% url 'doctor_detail' doc.id %}" class="btn btn-primary">View Slots & Book</a>
+        </div>
+      </div>
+    {% empty %}
+      <p class="text-muted">No psychiatrists matched your search.</p>
+    {% endfor %}
+  </div>
+
+  <!-- Appointments, Clinical Notes & Medication Timeline -->
+  <div class="glass-card space-y">
+    <h2>My Appointments & Medication Timeline</h2>
+    {% for appt in my_appointments %}
+      <div class="sub-card space-y">
+        <div class="flex-between">
+          <div>
+            <h3>Dr. {{ appt.doctor.full_name }} ({{ appt.get_session_type_display }})</h3>
+            <p class="text-muted">{{ appt.slot.date }} at {{ appt.slot.start_time }} • {{ appt.slot.get_mode_display }} • Paid: ₹{{ appt.amount_paid }}</p>
+          </div>
+          {% if appt.clinical_note.next_followup_datetime %}
+            <span class="badge">Next Follow-Up: {{ appt.clinical_note.next_followup_datetime|date:"M d, Y h:i A" }}</span>
+          {% endif %}
+        </div>
+
+        {% if appt.clinical_note %}
+          <div style="background: rgba(243,232,255,0.85); padding: 1rem; border-radius: 0.85rem; font-size: 0.9rem;">
+            <p><strong>Diagnosis:</strong> {{ appt.clinical_note.diagnosis }}</p>
+            <p><strong>Medicines & Dosage:</strong> {{ appt.clinical_note.medicines_and_dosage }}</p>
+            <p style="font-weight: 700; color: #6b21a8; margin-top: 0.35rem;">
+              💊 Continue Medicine Until: {{ appt.clinical_note.medicine_end_date }}
+              {% if appt.clinical_note.medicine_end_date >= today %}(Active Course){% else %}(Course Completed){% endif %}
+            </p>
+          </div>
+        {% endif %}
+
+        {% if not appt.anonymousreview %}
+          <form method="POST" action="{% url 'submit_review' appt.id %}" class="flex-row">
+            {% csrf_token %}
+            <select name="stars" required style="width: auto;">
+              <option value="5">★★★★★ (5)</option>
+              <option value="4">★★★★☆ (4)</option>
+              <option value="3">★★★☆☆ (3)</option>
+              <option value="2">★★☆☆☆ (2)</option>
+              <option value="1">★☆☆☆☆ (1)</option>
+            </select>
+            <input type="text" name="comment" placeholder="Write an anonymous review..." required style="flex: 1; min-width: 200px;">
+            <button type="submit" class="btn btn-primary">Post Anonymously</button>
+          </form>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p class="text-muted">No appointments booked yet.</p>
+    {% endfor %}
+  </div>
+
+  <!-- Payment Receipts Table -->
+  <div id="receipts" class="glass-card space-y">
+    <h2>Payment & Booking Receipts</h2>
+    <div style="overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Session Date</th>
+            <th>Psychiatrist</th>
+            <th>Mode & Type</th>
+            <th>Razorpay Order ID</th>
+            <th>Amount Paid</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for appt in my_appointments %}
+            <tr>
+              <td>{{ appt.slot.date|date:"M d, Y" }}</td>
+              <td><strong>Dr. {{ appt.doctor.full_name }}</strong></td>
+              <td>{{ appt.slot.get_mode_display }} • {{ appt.get_session_type_display }}</td>
+              <td style="font-family: monospace; font-size: 0.8rem;">{{ appt.razorpay_order_id|default:"VERIFIED" }}</td>
+              <td style="font-weight: 700;">₹{{ appt.amount_paid }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-muted">No payment receipts yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

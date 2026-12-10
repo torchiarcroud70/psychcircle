@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="space-y">
+
+  <!-- Header & Trial/Subscription Status -->
+  <div class="glass-card flex-between">
+    <div>
+      <h1>Dr. {{ doctor.full_name }}</h1>
+      <p class="text-muted">
+        First Session: ₹{{ doctor.first_session_fee }} • Follow-Up: ₹{{ doctor.followup_session_fee }} ({{ doctor.online_prebook_percent }}% Online Pre-book)
+      </p>
+    </div>
+    <div class="flex-row">
+      {% if doctor.can_manage_slots %}
+        <span class="badge badge-success">
+          Active Access {% if doctor.subscription_ends_at %}(Ends {{ doctor.subscription_ends_at|date:"M d, Y" }}){% else %}(5-Day Free Trial){% endif %}
+        </span>
+      {% else %}
+        <span class="badge badge-danger">Trial Expired</span>
+      {% endif %}
+      <a href="{% url 'subscription_plans' %}" class="btn btn-primary">Extend Pack (₹40/day)</a>
+    </div>
+  </div>
+
+  <!-- 3-Column Management Grid -->
+  <div class="grid-3">
+
+    <!-- Card 1: Publish 20-30 Min Slots -->
+    <div class="glass-card space-y">
+      <h2>Publish Time Slots</h2>
+      <form method="POST" action="{% url 'generate_slots' %}" class="space-y">
+        {% csrf_token %}
+        <select name="mode" id="slotMode" onchange="toggleLocationSelect()">
+          <option value="ONLINE">Online Consultation</option>
+          <option value="OFFLINE">Offline (Clinic / Hospital)</option>
+        </select>
+
+        <div id="locationSelectDiv" class="hidden">
+          <select name="location_id">
+            <option value="">-- Select Clinic/Hospital --</option>
+            {% for loc in locations %}
+              <option value="{{ loc.id }}">{{ loc.clinic_or_hospital_name }} ({{ loc.city }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <input type="date" name="date" required>
+        <div class="grid-2" style="grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+          <input type="time" name="start_time" required>
+          <input type="time" name="end_time" required>
+        </div>
+        <select name="duration">
+          <option value="20">20 Minutes per Slot</option>
+          <option value="30" selected>30 Minutes per Slot</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-full">Generate Slots</button>
+      </form>
+    </div>
+
+    <!-- Card 2: Add Clinic / Visiting Hospital + Google Maps Link -->
+    <div class="glass-card space-y">
+      <h2>Visiting Hospitals & Clinics</h2>
+      <form method="POST" action="{% url 'add_location' %}" class="space-y">
+        {% csrf_token %}
+        <input type="text" name="clinic_name" placeholder="Hospital or Clinic Name" required>
+        <input type="text" name="city" placeholder="City (e.g., Ahmedabad)" required>
+        <textarea name="address" rows="2" placeholder="Full Street Address" required></textarea>
+        <input type="url" name="google_maps_url" placeholder="Google Maps Link (https://goo.gl...)">
+        <button type="submit" class="btn btn-primary btn-full">Save Location</button>
+      </form>
+      <div class="space-y" style="margin-top: 1rem;">
+        {% for loc in locations %}
+          <div class="sub-card flex-between" style="padding: 0.65rem 0.9rem; font-size: 0.85rem;">
+            <span>📍 <strong>{{ loc.clinic_or_hospital_name }}</strong> — {{ loc.city }}</span>
+            {% if loc.google_maps_url %}
+              <a href="{{ loc.google_maps_url }}" target="_blank" rel="noopener" style="color: #7e22ce; font-weight: 700;">Map ↗</a>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Card 3: Request Admin Fee Change (No negative numbers, no wheel scroll) -->
+    <div class="glass-card space-y">
+      <h2>Request Fee Change</h2>
+      <form method="POST" action="{% url 'request_rate_change' %}" class="space-y">
+        {% csrf_token %}
+        <input type="number" min="1" step="1" onwheel="this.blur()" name="first_fee" placeholder="New First Session Fee (₹)" required>
+        <input type="number" min="1" step="1" onwheel="this.blur()" name="followup_fee" placeholder="New Follow-Up Fee (₹)" required>
+        <button type="submit" class="btn btn-primary btn-full">Submit to Admin</button>
+      </form>
+      <div class="space-y" style="margin-top: 1rem;">
+        {% for req in rate_requests|slice:":3" %}
+          <div class="sub-card flex-between" style="padding: 0.65rem 0.9rem; font-size: 0.85rem;">
+            <span>₹{{ req.requested_first_fee }} / ₹{{ req.requested_followup_fee }}</span>
+            <span class="badge">{{ req.status }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- NEW: Published Time Slots Visibility Section -->
+  <div class="glass-card space-y">
+    <div class="flex-between">
+      <h2>My Published Time Slots</h2>
+      <span class="badge">{{ upcoming_slots|length }} Total Upcoming</span>
+    </div>
+
+    <div class="grid-3">
+      {% for slot in upcoming_slots %}
+        <div class="sub-card flex-between" style="padding: 0.9rem 1rem;">
+          <div>
+            <div class="flex-row" style="gap: 0.4rem;">
+              <span class="badge">{{ slot.get_mode_display }}</span>
+              {% if slot.is_booked %}
+                <span class="badge badge-warning">Booked</span>
+              {% else %}
+                <span class="badge badge-success">Open</span>
+              {% endif %}
+            </div>
+            <p style="font-weight: 700; margin-top: 0.4rem;">{{ slot.date|date:"M d, Y" }}</p>
+            <p class="text-muted">{{ slot.start_time|time:"h:i A" }} - {{ slot.end_time|time:"h:i A" }}</p>
+            {% if slot.location %}
+              <p class="text-muted" style="font-size: 0.8rem;">📍 {{ slot.location.clinic_or_hospital_name }}</p>
+            {% endif %}
+          </div>
+
+          {% if not slot.is_booked %}
+            <a href="{% url 'delete_slot' slot.id %}" style="color: #be123c; font-size: 0.82rem; font-weight: 700;">Delete</a>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="text-muted">No upcoming slots published yet. Use "Publish Time Slots" above to create some.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Upcoming Patient Sessions -->
+  <div class="glass-card space-y">
+    <h2>Upcoming Patient Sessions</h2>
+    {% for appt in appointments %}
+      <div class="sub-card flex-between">
+        <div>
+          <h3>{{ appt.patient.patient_profile.full_name }} ({{ appt.get_session_type_display }})</h3>
+          <p class="text-muted">{{ appt.slot.date }} | {{ appt.slot.start_time }} - {{ appt.slot.end_time }} ({{ appt.slot.get_mode_display }})</p>
+        </div>
+        <a href="{% url 'add_clinical_note' appt.id %}" class="btn btn-primary">Diagnostics & Medicines</a>
+      </div>
+    {% empty %}
+      <p class="text-muted">No booked appointments yet.</p>
+    {% endfor %}
+  </div>
+
+  <!-- Transaction History Ledger -->
+  <div id="receipts" class="glass-card space-y">
+    <h2>Transaction History</h2>
+    <div>
+      <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem;">Consultation Earnings</h3>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Patient</th>
+              <th>Session</th>
+              <th>Order ID</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for appt in appointments %}
+              <tr>
+                <td>{{ appt.slot.date|date:"M d, Y" }}</td>
+                <td><strong>{{ appt.patient.patient_profile.full_name }}</strong></td>
+                <td>{{ appt.get_session_type_display }} ({{ appt.slot.get_mode_display }})</td>
+                <td style="font-family: monospace; font-size: 0.8rem;">{{ appt.razorpay_order_id|default:"DIRECT" }}</td>
+                <td style="color: #15803d; font-weight: 700;">+₹{{ appt.amount_paid }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-muted">No consultation earnings yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem;">Slot Pack Subscription Receipts</h3>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Pack</th>
+              <th>Validity Added</th>
+              <th>Payment ID</th>
+              <th>Paid</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in sub_transactions %}
+              <tr>
+                <td>{{ tx.created_at|date:"M d, Y" }}</td>
+                <td><strong>{{ tx.plan_name }}</strong></td>
+                <td>+{{ tx.days_added }} Days</td>
+                <td style="font-family: monospace; font-size: 0.8rem;">{{ tx.razorpay_payment_id }}</td>
+                <td style="font-weight: 700;">₹{{ tx.amount_paid }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-muted">Currently on 5-day free trial (no pack purchases yet).</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function toggleLocationSelect() {
+    const mode = document.getElementById('slotMode').value;
+    document.getElementById('locationSelectDiv').classList.toggle('hidden', mode !== 'OFFLINE');
+  }
+</script>
+{% endblock %}
